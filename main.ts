@@ -17,15 +17,29 @@ const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 const source = join(botDir, 'POSTS.json');
 const parsed = JSON.parse(readFileSync(source, 'utf8')) as { posts?: unknown };
-if (!Array.isArray(parsed.posts) || parsed.posts.length === 0) {
-  throw new Error('POSTS.json must hold a non-empty "posts" list');
+if (!Array.isArray(parsed.posts) || parsed.posts.length !== 4) {
+  throw new Error('POSTS.json must hold exactly four posts');
 }
+const seenIds = new Set<string>();
+const accounts = new Set<string>();
 for (const post of parsed.posts) {
-  if (typeof post !== 'string' || !/^https:\/\/x\.com\/[^/]+\/status\/\d+$/.test(post)) {
+  const match =
+    typeof post === 'string'
+      ? /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/.exec(post)
+      : null;
+  if (!match) {
     throw new Error(`not an X post address: ${String(post)}`);
   }
+  if (seenIds.has(match[2])) {
+    throw new Error(`duplicate post id: ${match[2]}`);
+  }
+  seenIds.add(match[2]);
+  accounts.add(match[1].toLowerCase());
+}
+if (accounts.size !== 1) {
+  throw new Error('all four posts must come from one account');
 }
 
 mkdirSync(outputDir, { recursive: true });
 copyFileSync(source, join(outputDir, 'POSTS.json'));
-console.log(`handed in ${parsed.posts.length} post(s)`);
+console.log(`handed in ${parsed.posts.length} post(s) from @${[...accounts][0]}`);
